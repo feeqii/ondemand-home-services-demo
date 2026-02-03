@@ -1,0 +1,260 @@
+# PRD.md — On-Demand Home Services App (Customer + Provider + Admin)
+
+## 0) Product Summary
+Build a scalable on-demand home services platform that lets **customers** book home services (electrician, plumbing, cleaning, appliance repair, beauty, etc.), **service providers** accept and complete jobs, and **admins** manage users/services/bookings with approvals and reporting.
+
+We will ship:
+- **Customer mobile app (Flutter iOS/Android)**
+- **Provider mobile app (Flutter iOS/Android)** (or “Provider mode” inside one app; MVP recommends separate apps)
+- **Admin panel (Flutter Web)**
+
+## 1) Goals & Success Metrics
+### Goals (MVP)
+1. Customers can discover services, book a slot, and track status.
+2. Providers can onboard, get approved, accept jobs, and complete them.
+3. Admin can manage providers/services/bookings, and view basic reporting.
+4. Real-time updates + push notifications for all booking state changes.
+5. Secure phone OTP auth + role-based access control.
+
+### Success metrics (post-launch)
+- Time to first booking < 90 seconds from app open
+- Booking completion rate > 60% (of accepted)
+- Provider acceptance latency median < 3 minutes
+- Crash-free sessions > 99.5%
+- App cold start < 2.5s on mid-range Android
+
+## 2) Personas & Roles
+### Roles
+- **Customer**: browses services, books, pays cash-on-service, rates provider.
+- **Provider**: registers, uploads verification docs, gets approved by admin, accepts jobs, marks progress, earns.
+- **Admin**: manages categories/services/pricing rules, approves providers, handles disputes, reporting.
+
+## 3) MVP Scope vs Future
+### MVP Includes
+- Phone OTP login + optional local PIN
+- Customer: profile, addresses, browse/search, booking, tracking, history, cancel-before-accepted, cash payment, ratings, notifications
+- Provider: onboarding + doc upload, category selection, admin approval, availability toggle, job list, accept/reject, status updates, earnings list
+- Admin: dashboard, provider approvals, user management, service/category mgmt, booking oversight, reports (basic)
+
+### Future (Explicitly Out of MVP)
+- Online payments (Stripe/Razorpay/etc.)
+- In-app chat & calling masking
+- Dynamic pricing (surge), promo codes
+- Subscription plans
+- Provider routing optimization, advanced dispatching
+- Multi-city expansion with taxes/invoicing
+- Background location tracking
+
+## 4) Key User Journeys (End-to-End)
+### 4.1 Customer booking flow
+1. Login via phone OTP → optional set PIN (local)
+2. Choose category → choose sub-service → see description + base price/rules
+3. Select address (saved or new) → choose date/time slot
+4. Review & confirm booking
+5. Booking status updates: **Pending → Accepted → In Progress → Completed** (or Cancelled)
+6. On completion: customer rates provider + optional text review
+
+### 4.2 Provider job flow
+1. Register → create profile → upload docs → select categories → submit
+2. Wait for admin approval (push notification + in-app banner)
+3. Toggle availability **Online**
+4. See nearby/new job requests → accept/reject within expiry window
+5. Update job status: **Accepted → In Progress → Completed**
+6. Earnings updated; job history shows details
+
+### 4.3 Admin approval + control
+1. View provider applications → validate docs → approve/reject (with reason)
+2. Manage categories/sub-services and pricing rules
+3. View bookings → optionally assign provider manually
+4. Generate basic reports: bookings by date/service, provider performance
+
+## 5) Functional Requirements (Detailed)
+
+## 5.1 Authentication (All users)
+- Register with **mobile number**
+- OTP verification (SMS)
+- Logout
+- PIN recovery: OTP re-verification then reset local PIN
+- Role assignment on backend (customer/provider/admin)
+- Session persistence
+
+**Acceptance criteria**
+- OTP resend cooldown + attempt limits
+- If OTP is verified, user lands on correct home based on role
+- If provider is not approved yet, provider app shows “Pending Approval” state
+
+## 5.2 Customer features
+### 5.2.1 Profile management
+- View/edit name, phone (read-only phone if required), email (optional), profile photo (optional)
+- Manage saved addresses: add/edit/delete, default address
+
+### 5.2.2 Service browsing
+- Category grid
+- Sub-service list with: name, short description, estimated duration, base pricing display
+- Search across categories/sub-services
+
+### 5.2.3 Service booking
+- Select sub-service
+- Select date/time slot (MVP: discrete slots per day)
+- Select address / add new address
+- Add notes (optional: “bring ladder”, “call on arrival”)
+- Confirm booking
+
+### 5.2.4 Booking management
+- Booking list segmented by status: Active vs Past
+- Booking detail: provider info (once accepted), address, schedule, notes, price estimate, status timeline
+- Cancel booking: allowed only when status = Pending (not accepted)
+
+### 5.2.5 Payments
+- MVP: **Cash on service**
+- Store payment method as “cash”
+- Future: online payments (placeholder UI “coming soon”)
+
+### 5.2.6 Ratings & reviews
+- After completion: 1–5 star rating + written feedback
+- Prevent duplicate review per booking
+
+### 5.2.7 Notifications
+- Push + in-app notification center
+- Events:
+  - Booking created
+  - Provider accepted/rejected
+  - Status updates
+  - Completion & rating prompt
+
+## 5.3 Provider features
+### 5.3.1 Registration & verification
+- Profile: name, phone, photo, service areas (MVP: single city/area string), short bio
+- Upload required documents (configurable list)
+- Select service categories/sub-services
+- Await admin approval (cannot accept jobs until approved)
+
+### 5.3.2 Job management
+- View list/map of nearby requests (MVP list)
+- Accept/reject jobs
+- Status updates:
+  - Accepted
+  - In Progress (started)
+  - Completed
+- Job details include: address, time slot, service type, customer notes, contact actions (call button)
+
+### 5.3.3 Earnings
+- Earnings history list (sum of completed jobs)
+- Simple totals: This week / This month
+
+### 5.3.4 Availability
+- Online/offline toggle
+- If offline: no new requests shown/pushed (MVP best-effort)
+
+## 5.4 Admin Panel features
+### 5.4.1 Dashboard
+- KPIs: total users, total providers, pending approvals, bookings today, completion rate
+
+### 5.4.2 User management
+- Customers: view, suspend/activate, delete (soft delete)
+- Providers: approve/reject, suspend, view docs, view performance stats
+
+### 5.4.3 Service management
+- CRUD: categories & sub-services
+- Pricing rules (MVP):
+  - Base price
+  - Optional “starting from” label
+  - Optional add-ons (future-friendly)
+
+### 5.4.4 Booking management
+- View all bookings with filters
+- Booking detail + audit trail
+- Optional manual assignment to a provider (MVP: admin can set provider_id)
+
+### 5.4.5 Reports
+- Bookings by date range
+- Top services
+- Provider acceptance/completion stats
+
+## 6) Booking Status Model
+Statuses:
+- **Pending** (customer created request, not yet assigned/accepted)
+- **Accepted** (provider accepted)
+- **InProgress**
+- **Completed**
+- **Cancelled** (customer before accept OR admin)
+- **Rejected** (provider rejects; system returns to Pending or cancels depending on logic)
+
+Rules:
+- Customer can cancel only when Pending
+- Provider can reject when Pending (before accept), or “unassign” only via admin (MVP)
+- Completed triggers rating request
+
+## 7) Matching & Dispatch (MVP Logic)
+- Provider sees jobs when:
+  - Provider is **approved**
+  - Provider is **online**
+  - Provider is eligible for service category
+  - Job is within radius (MVP: same city/area string match OR simple distance if geolocation is used)
+
+MVP dispatch approach:
+- **Pull-based list** of “available jobs” filtered for provider
+- Optional push: send notifications to eligible providers on new booking (best effort)
+
+## 8) Non-Functional Requirements
+### Performance
+- Fast cold start, cached service catalog
+- Real-time booking updates (websocket/realtime subscription)
+- Pagination for bookings/notifications
+
+### Security
+- OTP auth
+- Encrypted transport (HTTPS)
+- Role-based access control (customer/provider/admin)
+- RLS on database tables; minimal privileged functions
+
+### Scalability
+- Modular backend; clean separation of auth, catalog, booking, notifications
+- Ability to expand to multiple cities & more categories
+
+### Reliability
+- Robust error handling; retry logic for flaky networks
+- Structured logging (backend) + crash reporting (apps)
+
+## 9) Platforms & Tech Decisions (Recommended)
+- Mobile: Flutter (iOS/Android)
+- Admin: Flutter Web (same design system)
+- Backend: Postgres + Auth + Storage + Realtime (see BACKEND.md)
+- Push: FCM
+- Maps (optional MVP): Google Maps / Mapbox (can start without map)
+
+## 10) Milestones (Agent-Friendly)
+### Milestone 1 — Foundations
+- Repo setup, CI, environments
+- Auth (OTP), roles, basic navigation
+- Design system + component library
+
+### Milestone 2 — Customer MVP
+- Catalog browse/search
+- Addresses
+- Booking create + tracking + cancel
+- Notifications (in-app + push stub)
+- Ratings
+
+### Milestone 3 — Provider MVP
+- Provider onboarding + docs upload + approval gate
+- Availability toggle
+- Job list + accept/reject + status updates
+- Earnings list
+
+### Milestone 4 — Admin Panel MVP
+- Provider approvals + user mgmt
+- Service mgmt
+- Booking oversight + manual assign
+- Basic reports
+
+### Milestone 5 — Hardening
+- RLS audit, rate limits
+- Observability, crash analytics
+- Load tests, edge cases, UX polish
+
+## 11) Open Questions (Default Assumptions for MVP)
+- Geography: single city/region
+- Pricing: “starting from” and final price recorded at completion (admin/provider)
+- Scheduling: fixed slots (e.g., hourly blocks) rather than exact time windows
+- Verification docs list: configurable; minimum = ID + certificate (example)
